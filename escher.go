@@ -45,7 +45,7 @@ type EscherRequestQuery [][2]string
 func Escher(config EscherConfig) EscherConfig {
   var t, err = time.Parse("2006-01-02T15:04:05.999999Z", config.Date)
   if err != nil {
-    t, err = time.Parse("Fri, 02 Jan 2006 15:04:05 GMT", config.Date)
+    t, err = time.Parse("Mon, 02 Jan 2006 15:04:05 GMT", config.Date)
   }
   if err != nil {
     t = time.Now().UTC()
@@ -121,7 +121,7 @@ func (config EscherConfig) canonicalizeHeadersToSign(headers []string) string {
 func canonicalizeQuery(query EscherRequestQuery) string {
   var q []string
   for _, kv := range query {
-    q = append(q, strings.Replace(url.QueryEscape(kv[0]), "+", "%20", -1) + "=" + url.QueryEscape(kv[1]))
+    q = append(q, strings.Replace(url.QueryEscape(kv[0]), "+", "%20", -1) + "=" + strings.Replace(url.QueryEscape(kv[1]), "+", "%20", -1))
   }
   sort.Strings(q)
   return strings.Join(q, "&")
@@ -166,10 +166,14 @@ func parsePathQuery(pathAndQuery string) parsedPathQuery {
 }
 
 func (config EscherConfig) GetStringToSign(request EscherRequest, headersToSign []string) string {
+  return config.stringToSign(config.CanonicalizeRequest(request, headersToSign))
+}
+
+func (config EscherConfig) stringToSign(canonicalizedRequest string) string {
   return config.AlgoPrefix + "-HMAC-" + config.HashAlgo + "\n" +
     config.Date + "\n" +
     config.shortDate() + "/" + config.CredentialScope + "\n" +
-    config.computeDigest(config.CanonicalizeRequest(request, headersToSign))
+    config.computeDigest(canonicalizedRequest)
 }
 
 func (config EscherConfig) GenerateHeader(request EscherRequest, headersToSign []string) string {
@@ -200,7 +204,7 @@ func (config EscherConfig) getDefaultHeaders(headers EscherRequestHeaders) Esche
       if err != nil {
         log.Println("Error parsing date header")
       }
-      dateHeader = t.Format("Fri, 02 Jan 2006 15:04:05 GMT")
+      dateHeader = t.Format("Mon, 02 Jan 2006 15:04:05 GMT")
     }
     newHeaders = append(newHeaders, [2]string { config.DateHeaderName, dateHeader })
   }
